@@ -1,12 +1,14 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { CalendarClock, CheckCircle2, Circle, Trash2 } from 'lucide-react-native';
-import { useLayoutEffect, useState } from 'react';
+import { CalendarClock, CheckCircle2, Circle, Pencil, Trash2 } from 'lucide-react-native';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '../components/AppButton';
 import { DeleteTaskDialog } from '../components/DeleteTaskDialog';
+import { EditTaskDialog } from '../components/EditTaskDialog';
 import { EmptyState } from '../components/EmptyState';
+import { FeedbackToast, FeedbackToastMessage } from '../components/FeedbackToast';
 import { useTasks } from '../context/TasksContext';
 import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { RootStackParamList } from '../navigation/types';
@@ -15,10 +17,19 @@ import { formatCreatedAt } from '../utils/date';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TaskDetails'>;
 
+const ACTION_FEEDBACK_DELAY_MS = 320;
+
+function waitForActionFeedback() {
+  return new Promise((resolve) => setTimeout(resolve, ACTION_FEEDBACK_DELAY_MS));
+}
+
 export function TaskDetailsScreen({ navigation, route }: Props) {
   const { isCompact, isWide } = useResponsiveLayout();
-  const { deleteTask, getTaskById, toggleTask } = useTasks();
+  const { deleteTask, getTaskById, toggleTask, updateTask } = useTasks();
+  const [feedback, setFeedback] = useState<FeedbackToastMessage | null>(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isUpdatingTask, setIsUpdatingTask] = useState(false);
   const task = getTaskById(route.params.taskId);
 
   useLayoutEffect(() => {
@@ -35,6 +46,27 @@ export function TaskDetailsScreen({ navigation, route }: Props) {
     setIsDeleteOpen(true);
   }
 
+  function handleToggle() {
+    if (!task) {
+      return;
+    }
+
+    toggleTask(task.id);
+    showFeedback(task.completed ? 'Task marked as open.' : 'Task marked complete.', 'info');
+  }
+
+  const hideFeedback = useCallback(() => {
+    setFeedback(null);
+  }, []);
+
+  const showFeedback = useCallback((message: string, tone: FeedbackToastMessage['tone'] = 'success') => {
+    setFeedback({
+      id: Date.now(),
+      message,
+      tone,
+    });
+  }, []);
+
   function confirmDelete() {
     if (!task) {
       return;
@@ -43,6 +75,23 @@ export function TaskDetailsScreen({ navigation, route }: Props) {
     deleteTask(task.id);
     setIsDeleteOpen(false);
     navigation.goBack();
+  }
+
+  async function confirmUpdate(input: { description: string; title: string }) {
+    if (!task) {
+      return;
+    }
+
+    setIsUpdatingTask(true);
+
+    try {
+      await waitForActionFeedback();
+      updateTask(task.id, input);
+      setIsEditOpen(false);
+      showFeedback('Task updated successfully.');
+    } finally {
+      setIsUpdatingTask(false);
+    }
   }
 
   if (!task) {
@@ -93,9 +142,16 @@ export function TaskDetailsScreen({ navigation, route }: Props) {
             <AppButton
               icon={StatusIcon}
               label={task.completed ? 'Mark as open' : 'Mark complete'}
-              onPress={() => toggleTask(task.id)}
+              onPress={handleToggle}
               style={isWide && styles.actionButtonWide}
               variant={task.completed ? 'secondary' : 'primary'}
+            />
+            <AppButton
+              icon={Pencil}
+              label="Edit task"
+              onPress={() => setIsEditOpen(true)}
+              style={isWide && styles.actionButtonWide}
+              variant="secondary"
             />
             <AppButton
               icon={Trash2}
@@ -111,8 +167,16 @@ export function TaskDetailsScreen({ navigation, route }: Props) {
             task={task}
             visible={isDeleteOpen}
           />
+          <EditTaskDialog
+            isSaving={isUpdatingTask}
+            onCancel={() => setIsEditOpen(false)}
+            onSave={confirmUpdate}
+            task={task}
+            visible={isEditOpen}
+          />
         </View>
       </ScrollView>
+      <FeedbackToast feedback={feedback} onDismiss={hideFeedback} />
     </SafeAreaView>
   );
 }

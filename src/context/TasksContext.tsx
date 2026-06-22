@@ -19,6 +19,7 @@ type TasksContextValue = {
   isLoading: boolean;
   tasks: Task[];
   toggleTask: (taskId: string) => void;
+  updateTask: (taskId: string, input: TaskInput) => void;
 };
 
 const TasksContext = createContext<TasksContextValue | undefined>(undefined);
@@ -97,6 +98,20 @@ export function TasksProvider({ children }: PropsWithChildren) {
     setTasks((currentTasks) => currentTasks.filter((task) => task.id !== taskId));
   }, []);
 
+  const updateTask = useCallback((taskId: string, input: TaskInput) => {
+    setTasks((currentTasks) =>
+      currentTasks.map((task) =>
+        task.id === taskId
+          ? {
+              ...task,
+              description: input.description.trim(),
+              title: input.title.trim(),
+            }
+          : task,
+      ),
+    );
+  }, []);
+
   const getTaskById = useCallback(
     (taskId: string) => tasks.find((task) => task.id === taskId),
     [tasks],
@@ -111,8 +126,9 @@ export function TasksProvider({ children }: PropsWithChildren) {
       isLoading,
       tasks,
       toggleTask,
+      updateTask,
     }),
-    [addTask, deleteTask, error, getTaskById, isLoading, tasks, toggleTask],
+    [addTask, deleteTask, error, getTaskById, isLoading, tasks, toggleTask, updateTask],
   );
 
   return <TasksContext.Provider value={value}>{children}</TasksContext.Provider>;

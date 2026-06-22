@@ -1,5 +1,6 @@
 import { ComponentType } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   PressableProps,
   StyleProp,
@@ -22,7 +23,9 @@ type ButtonSize = 'default' | 'small';
 
 type AppButtonProps = PressableProps & {
   icon?: IconComponent;
+  isLoading?: boolean;
   label: string;
+  loadingLabel?: string;
   size?: ButtonSize;
   style?: StyleProp<ViewStyle>;
   variant?: ButtonVariant;
@@ -54,7 +57,9 @@ const variantStyles = {
 export function AppButton({
   disabled,
   icon: Icon,
+  isLoading = false,
   label,
+  loadingLabel,
   size = 'default',
   style,
   variant = 'primary',
@@ -62,27 +67,32 @@ export function AppButton({
 }: AppButtonProps) {
   const palette = variantStyles[variant];
   const iconSize = size === 'small' ? 16 : 18;
+  const isDisabled = disabled || isLoading;
 
   return (
     <Pressable
       accessibilityRole="button"
-      disabled={disabled}
+      disabled={isDisabled}
       style={({ pressed }) => [
         styles.button,
         size === 'small' && styles.smallButton,
         {
           backgroundColor: palette.background,
           borderColor: palette.border,
-          opacity: disabled ? 0.48 : pressed ? 0.78 : 1,
+          opacity: isDisabled ? 0.56 : pressed ? 0.78 : 1,
         },
         style,
       ]}
       {...pressableProps}
     >
       <View style={styles.content}>
-        {Icon ? <Icon color={palette.text} size={iconSize} strokeWidth={2.4} /> : null}
+        {isLoading ? (
+          <ActivityIndicator color={palette.text} size="small" />
+        ) : Icon ? (
+          <Icon color={palette.text} size={iconSize} strokeWidth={2.4} />
+        ) : null}
         <Text style={[styles.label, size === 'small' && styles.smallLabel, { color: palette.text }]}>
-          {label}
+          {isLoading && loadingLabel ? loadingLabel : label}
         </Text>
       </View>
     </Pressable>

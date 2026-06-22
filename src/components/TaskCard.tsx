@@ -1,4 +1,4 @@
-import { CalendarClock, CheckCircle2, ChevronRight, Circle, Trash2 } from 'lucide-react-native';
+import { CalendarClock, CheckCircle2, ChevronRight, Circle, Pencil, Trash2 } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, spacing } from '../theme';
@@ -9,12 +9,13 @@ import { IconButton } from './IconButton';
 
 type TaskCardProps = {
   onDelete: (task: Task) => void;
+  onEdit: (task: Task) => void;
   onOpen: (task: Task) => void;
-  onToggle: (taskId: string) => void;
+  onToggle: (task: Task) => void;
   task: Task;
 };
 
-export function TaskCard({ onDelete, onOpen, onToggle, task }: TaskCardProps) {
+export function TaskCard({ onDelete, onEdit, onOpen, onToggle, task }: TaskCardProps) {
   const StatusIcon = task.completed ? CheckCircle2 : Circle;
 
   return (
@@ -23,7 +24,7 @@ export function TaskCard({ onDelete, onOpen, onToggle, task }: TaskCardProps) {
         <IconButton
           icon={StatusIcon}
           label={task.completed ? 'Mark task as open' : 'Mark task as complete'}
-          onPress={() => onToggle(task.id)}
+          onPress={() => onToggle(task)}
           tone={task.completed ? 'primary' : 'neutral'}
         />
         <View style={styles.textBlock}>
@@ -47,6 +48,7 @@ export function TaskCard({ onDelete, onOpen, onToggle, task }: TaskCardProps) {
           <Text style={styles.dateText}>{formatCreatedAt(task.createdAt)}</Text>
         </View>
         <View style={styles.footerActions}>
+          <AppButton icon={Pencil} label="Edit" onPress={() => onEdit(task)} size="small" variant="secondary" />
           <AppButton icon={Trash2} label="Delete" onPress={() => onDelete(task)} size="small" variant="danger" />
           <AppButton icon={ChevronRight} label="Details" onPress={() => onOpen(task)} size="small" variant="ghost" />
         </View>

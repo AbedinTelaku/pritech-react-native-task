@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CheckCircle2, ListFilter, Plus, Search } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -16,7 +16,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '../components/AppButton';
 import { DeleteTaskDialog } from '../components/DeleteTaskDialog';
+import { EditTaskDialog } from '../components/EditTaskDialog';
 import { EmptyState } from '../components/EmptyState';
+import { FeedbackToast, FeedbackToastMessage } from '../components/FeedbackToast';
 import { FilterTabs } from '../components/FilterTabs';
 import { RemoteIdeas } from '../components/RemoteIdeas';
 import { TaskCard } from '../components/TaskCard';
@@ -34,13 +36,23 @@ type FormErrors = {
   title?: string;
 };
 
+const ACTION_FEEDBACK_DELAY_MS = 320;
+
+function waitForActionFeedback() {
+  return new Promise((resolve) => setTimeout(resolve, ACTION_FEEDBACK_DELAY_MS));
+}
+
 export function TaskListScreen({ navigation }: Props) {
   const { isCompact, isWide } = useResponsiveLayout();
-  const { addTask, deleteTask, error, isLoading, tasks, toggleTask } = useTasks();
+  const { addTask, deleteTask, error, isLoading, tasks, toggleTask, updateTask } = useTasks();
   const taskIdeas = useRemoteTaskIdeas();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [feedback, setFeedback] = useState<FeedbackToastMessage | null>(null);
+  const [isAddingTask, setIsAddingTask] = useState(false);
+  const [isUpdatingTask, setIsUpdatingTask] = useState(false);
   const [pendingDeleteTask, setPendingDeleteTask] = useState<Task | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<TaskStatusFilter>('all');
@@ -70,6 +82,18 @@ export function TaskListScreen({ navigation }: Props) {
     });
   }, [searchQuery, statusFilter, tasks]);
 
+  const hideFeedback = useCallback(() => {
+    setFeedback(null);
+  }, []);
+
+  const showFeedback = useCallback((message: string, tone: FeedbackToastMessage['tone'] = 'success') => {
+    setFeedback({
+      id: Date.now(),
+      message,
+      tone,
+    });
+  }, []);
+
   function validateForm() {
     const nextErrors: FormErrors = {};
 
@@ -85,16 +109,25 @@ export function TaskListScreen({ navigation }: Props) {
     return Object.keys(nextErrors).length === 0;
   }
 
-  function handleSubmit() {
+  async function handleSubmit() {
     if (!validateForm()) {
+      showFeedback('Please fix the highlighted fields.', 'error');
       return;
     }
 
-    addTask({ description, title });
-    setTitle('');
-    setDescription('');
-    setErrors({});
-    Keyboard.dismiss();
+    setIsAddingTask(true);
+
+    try {
+      await waitForActionFeedback();
+      addTask({ description, title });
+      setTitle('');
+      setDescription('');
+      setErrors({});
+      Keyboard.dismiss();
+      showFeedback('Task added successfully.');
+    } finally {
+      setIsAddingTask(false);
+    }
   }
 
   function handleAddIdea(idea: RemoteTaskIdea) {
@@ -102,10 +135,20 @@ export function TaskListScreen({ navigation }: Props) {
       description: 'Suggested by JSONPlaceholder public API.',
       title: idea.title,
     });
+    showFeedback('Remote idea added to your tasks.');
   }
 
   function handleDelete(task: Task) {
     setPendingDeleteTask(task);
+  }
+
+  function handleEdit(task: Task) {
+    setEditingTask(task);
+  }
+
+  function handleToggle(task: Task) {
+    toggleTask(task.id);
+    showFeedback(task.completed ? 'Task marked as open.' : 'Task marked complete.', 'info');
   }
 
   function confirmDelete() {
@@ -115,6 +158,24 @@ export function TaskListScreen({ navigation }: Props) {
 
     deleteTask(pendingDeleteTask.id);
     setPendingDeleteTask(null);
+    showFeedback('Task deleted successfully.');
+  }
+
+  async function confirmUpdate(input: { description: string; title: string }) {
+    if (!editingTask) {
+      return;
+    }
+
+    setIsUpdatingTask(true);
+
+    try {
+      await waitForActionFeedback();
+      updateTask(editingTask.id, input);
+      setEditingTask(null);
+      showFeedback('Task updated successfully.');
+    } finally {
+      setIsUpdatingTask(false);
+    }
   }
 
   const listEmptyTitle = tasks.length === 0 ? 'No tasks yet' : 'No matching tasks';
@@ -220,7 +281,13 @@ export function TaskListScreen({ navigation }: Props) {
                     {errors.description ? <Text style={styles.errorText}>{errors.description}</Text> : null}
                   </View>
 
-                  <AppButton icon={Plus} label="Add task" onPress={handleSubmit} />
+                  <AppButton
+                    icon={Plus}
+                    isLoading={isAddingTask}
+                    label="Add task"
+                    loadingLabel="Adding..."
+                    onPress={handleSubmit}
+                  />
                 </View>
 
                 {error ? <Text style={styles.storageError}>{error}</Text> : null}
@@ -275,8 +342,9 @@ export function TaskListScreen({ navigation }: Props) {
                       <TaskCard
                         key={task.id}
                         onDelete={handleDelete}
+                        onEdit={handleEdit}
                         onOpen={(selectedTask) => navigation.navigate('TaskDetails', { taskId: selectedTask.id })}
-                        onToggle={toggleTask}
+                        onToggle={handleToggle}
                         task={task}
                       />
                     ))}
@@ -295,6 +363,14 @@ export function TaskListScreen({ navigation }: Props) {
         task={pendingDeleteTask}
         visible={Boolean(pendingDeleteTask)}
       />
+      <EditTaskDialog
+        isSaving={isUpdatingTask}
+        onCancel={() => setEditingTask(null)}
+        onSave={confirmUpdate}
+        task={editingTask}
+        visible={Boolean(editingTask)}
+      />
+      <FeedbackToast feedback={feedback} onDismiss={hideFeedback} />
     </SafeAreaView>
   );
 }

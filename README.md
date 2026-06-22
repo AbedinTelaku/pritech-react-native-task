@@ -8,7 +8,9 @@ A small React Native task manager built for the PRITECH React Native technical t
 - Validate required task fields before saving.
 - View a task list with empty states.
 - Mark tasks as completed or open.
+- Edit existing task titles and descriptions.
 - Delete tasks with confirmation.
+- Show loading and success feedback for task actions.
 - Open a task details screen through stack navigation.
 - Search tasks by title.
 - Filter tasks by all, open, or completed status.
@@ -32,6 +34,8 @@ npm start
 ```
 
 After the Expo server starts, open the app with Expo Go, an Android emulator, or an iOS simulator.
+
+This project is mobile-first because it is a React Native app. The web command is included as a convenient preview for screenshots and browser testing, while Expo Go or an emulator is the intended way to evaluate the native mobile experience.
 
 Useful commands:
 
